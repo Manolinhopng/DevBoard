@@ -98,11 +98,11 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const handleLogin = async () => {
-  loading.ref = true
+  loading.value = true
   const success = await authStore.login(email.value, password.value)
   if (success) {
     router.push('/dashboard')
   }
-  loading.ref = false
+  loading.value = false
 }
 </script>

@@ -1,150 +1,155 @@
 <template>
-  <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+  <div class="space-y-8">
     <!-- Welcome Header -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
-        <h1 class="text-3xl font-bold">Welcome back, {{ authStore.user?.name.split(' ')[0] }}! 👋</h1>
+        <h1 class="text-3xl font-bold">Welcome back, {{ authStore.user?.name?.split(' ')[0] }}! 👋</h1>
         <p class="text-slate-500 dark:text-slate-400 mt-1">Here's what's happening with your projects today.</p>
       </div>
       <div class="flex items-center gap-3">
-        <button class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-semibold hover:bg-slate-50 transition-colors">
-          Download Report
+        <button @click="taskStore.exportData()" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-semibold hover:bg-slate-50 transition-colors flex items-center gap-2">
+          <DownloadIcon class="w-4 h-4" /> Download Report
         </button>
-        <button class="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-semibold hover:bg-primary-700 transition-all shadow-lg shadow-primary-500/25">
-          + New Project
+        <button @click="showProjectModal = true" class="px-4 py-2 bg-primary-600 text-white rounded-xl text-sm font-semibold hover:bg-primary-700 transition-all shadow-lg shadow-primary-500/25 flex items-center gap-2">
+          <PlusIcon class="w-4 h-4" /> New Project
         </button>
       </div>
     </div>
 
     <!-- Stats Grid -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-      <StatsCard 
-        title="Total Tasks" 
-        :value="taskStore.tasks.length" 
-        :icon="CheckCircleIcon" 
-        color="blue" 
-        :trend="12"
-      />
-      <StatsCard 
-        title="Active Projects" 
-        :value="taskStore.projects.length" 
-        :icon="FolderIcon" 
-        color="indigo" 
-        :trend="5"
-      />
-      <StatsCard 
-        title="Completed" 
-        value="84%" 
-        :icon="TrophyIcon" 
-        color="emerald" 
-        :trend="8"
-      />
-      <StatsCard 
-        title="GraphQL Queries" 
-        :value="gqlData?.users?.length || 0" 
-        :icon="ZapIcon" 
-        color="amber" 
-      />
+      <StatsCard title="Total Tasks" :value="taskStore.tasks.length" :icon="CheckCircleIcon" color="blue" :trend="12" />
+      <StatsCard title="Active Projects" :value="taskStore.projects.length" :icon="FolderIcon" color="indigo" :trend="5" />
+      <StatsCard title="Completion Rate" :value="`${taskStore.completionRate}%`" :icon="TrophyIcon" color="emerald" :trend="8" />
+      <StatsCard title="Team Members" :value="taskStore.members.length" :icon="UsersIcon" color="amber" />
     </div>
 
-    <!-- Content Sections -->
+    <!-- Content -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      <!-- Projects Section -->
+      <!-- Projects -->
       <div class="lg:col-span-2 space-y-6">
         <div class="flex items-center justify-between">
           <h2 class="text-xl font-bold">Active Projects</h2>
           <router-link to="/projects" class="text-sm text-primary-600 font-semibold hover:underline">View All</router-link>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <ProjectCard 
-            v-for="project in taskStore.projects.slice(0, 4)" 
-            :key="project.id" 
-            :project="project" 
+          <ProjectCard
+            v-for="project in taskStore.projects.slice(0, 4)"
+            :key="project.id"
+            :project="project"
+            @edit="openProjectEdit"
+            @delete="taskStore.deleteProject($event)"
           />
         </div>
       </div>
 
-      <!-- Recent Activity / GraphQL Demo -->
+      <!-- Team Members -->
       <div class="space-y-6">
-        <h2 class="text-xl font-bold">Team Members (GQL)</h2>
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-bold">Team Members</h2>
+          <router-link to="/settings" class="text-sm text-primary-600 font-semibold hover:underline">Manage</router-link>
+        </div>
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
-          <div v-if="loading" class="space-y-4 animate-pulse">
-            <div v-for="i in 5" :key="i" class="flex items-center gap-3">
-              <div class="w-10 h-10 bg-slate-200 dark:bg-slate-800 rounded-full"></div>
-              <div class="flex-1 space-y-2">
-                <div class="h-3 bg-slate-200 dark:bg-slate-800 rounded w-1/2"></div>
-                <div class="h-2 bg-slate-200 dark:bg-slate-800 rounded w-1/3"></div>
-              </div>
-            </div>
-          </div>
-          <div v-else class="space-y-6">
-            <div v-for="user in gqlData?.users?.slice(0, 5)" :key="user.id" class="flex items-center justify-between group">
+          <div class="space-y-4">
+            <div v-for="member in taskStore.members" :key="member.id" class="flex items-center justify-between group">
               <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center text-primary-600 font-bold">
-                  {{ user.name.charAt(0) }}
+                <div class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center text-primary-600 font-bold text-sm">
+                  {{ member.name.charAt(0) }}
                 </div>
                 <div>
-                  <p class="text-sm font-semibold">{{ user.name }}</p>
-                  <p class="text-xs text-slate-500">{{ user.email }}</p>
+                  <p class="text-sm font-semibold">{{ member.name }}</p>
+                  <p class="text-xs text-slate-500">{{ member.role }}</p>
                 </div>
               </div>
-              <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
+              <div class="flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
+              </div>
             </div>
           </div>
-          <button class="w-full mt-6 py-2 text-sm font-semibold text-slate-500 hover:text-primary-600 transition-colors border-t border-slate-100 dark:border-slate-800 pt-4">
-            Manage Team
-          </button>
+          <router-link to="/settings" class="block text-center mt-6 py-2 text-sm font-semibold text-slate-500 hover:text-primary-600 transition-colors border-t border-slate-100 dark:border-slate-800 pt-4">
+            Manage Team →
+          </router-link>
         </div>
+      </div>
+    </div>
+
+    <!-- New Project Modal -->
+    <div v-if="showProjectModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-8 shadow-2xl border border-slate-200 dark:border-slate-800">
+        <div class="flex justify-between items-center mb-6">
+          <h3 class="text-xl font-bold">{{ projectEditTarget ? 'Edit Project' : 'New Project' }}</h3>
+          <button @click="closeProjectModal" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"><XIcon class="w-5 h-5" /></button>
+        </div>
+        <form @submit.prevent="submitProject" class="space-y-4">
+          <div>
+            <label class="text-sm font-medium">Name *</label>
+            <input v-model="projectForm.name" required type="text" placeholder="Project name..."
+              class="mt-1 w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-sm" />
+          </div>
+          <div>
+            <label class="text-sm font-medium">Description</label>
+            <textarea v-model="projectForm.description" rows="2"
+              class="mt-1 w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-sm resize-none"></textarea>
+          </div>
+          <div>
+            <label class="text-sm font-medium">Progress (%)</label>
+            <input v-model.number="projectForm.progress" type="number" min="0" max="100"
+              class="mt-1 w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-primary-500 text-sm" />
+          </div>
+          <div>
+            <label class="text-sm font-medium">Color</label>
+            <div class="flex gap-3 mt-2 flex-wrap">
+              <button v-for="c in COLORS" :key="c" type="button" @click="projectForm.color = c"
+                class="w-8 h-8 rounded-full border-2 transition-transform hover:scale-110"
+                :class="projectForm.color === c ? 'border-slate-400 dark:border-white scale-110' : 'border-transparent'"
+                :style="{ backgroundColor: c }">
+              </button>
+            </div>
+          </div>
+          <div class="flex gap-3 pt-2">
+            <button type="button" @click="closeProjectModal" class="flex-1 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
+            <button type="submit" class="flex-1 py-2.5 bg-primary-600 text-white rounded-xl font-semibold text-sm hover:bg-primary-700 transition-all shadow-lg shadow-primary-500/25">
+              {{ projectEditTarget ? 'Save Changes' : 'Create' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useTaskStore } from '../stores/tasks'
 import StatsCard from '../components/StatsCard.vue'
 import ProjectCard from '../components/ProjectCard.vue'
-import { 
-  CheckCircleIcon, 
-  FolderIcon, 
-  TrophyIcon, 
-  ZapIcon,
-  PlusIcon
-} from 'lucide-vue-next'
-import { useQuery } from '@vue/apollo-composable'
-import gql from 'graphql-tag'
+import { CheckCircleIcon, FolderIcon, TrophyIcon, UsersIcon, DownloadIcon, PlusIcon, XIcon } from 'lucide-vue-next'
 
 const authStore = useAuthStore()
 const taskStore = useTaskStore()
 
-// GraphQL Query
-const USERS_QUERY = gql`
-  query getUsers {
-    users {
-      data {
-        id
-        name
-        email
-      }
-    }
+const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316']
+
+// Project modal
+const showProjectModal = ref(false)
+const projectEditTarget = ref(null)
+const projectForm = reactive({ name: '', description: '', color: '#3b82f6', progress: 0 })
+
+const openProjectEdit = (p) => {
+  projectEditTarget.value = p
+  Object.assign(projectForm, { ...p })
+  showProjectModal.value = true
+}
+const closeProjectModal = () => { showProjectModal.value = false; projectEditTarget.value = null }
+const submitProject = () => {
+  if (projectEditTarget.value) {
+    taskStore.editProject(projectEditTarget.value.id, { ...projectForm })
+  } else {
+    taskStore.addProject({ ...projectForm })
   }
-`
+  closeProjectModal()
+}
 
-const { result: gqlResult, loading } = useQuery(USERS_QUERY)
-const gqlData = computed(() => {
-  if (gqlResult.value) {
-    return {
-      users: gqlResult.value.users.data
-    }
-  }
-  return null
-})
-
-import { computed } from 'vue'
-
-onMounted(() => {
-  taskStore.fetchTasks()
-})
+onMounted(() => { taskStore.fetchTasks() })
 </script>

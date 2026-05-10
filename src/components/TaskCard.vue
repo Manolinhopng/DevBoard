@@ -19,7 +19,7 @@
       </div>
     </div>
 
-    <h4 class="text-sm font-bold mb-2 text-slate-800 dark:text-slate-100 cursor-grab">{{ task.title }}</h4>
+    <h4 class="text-sm font-bold mb-1.5 text-slate-800 dark:text-slate-100 cursor-grab">{{ task.title }}</h4>
     <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 line-clamp-2">{{ task.description }}</p>
 
     <div class="flex items-center justify-between pt-3 border-t border-slate-50 dark:border-slate-800">
@@ -27,9 +27,23 @@
         <CalendarIcon class="w-3 h-3" />
         <span class="text-[10px]">{{ task.dueDate || 'No date' }}</span>
       </div>
-      <div class="flex -space-x-1.5">
-        <img src="https://i.pravatar.cc/100?u=1" class="w-5 h-5 rounded-full border border-white dark:border-slate-900" />
-        <img src="https://i.pravatar.cc/100?u=2" class="w-5 h-5 rounded-full border border-white dark:border-slate-900" />
+
+      <!-- Assigned Member Avatars -->
+      <div class="flex -space-x-2">
+        <template v-if="assignedMembers.length">
+          <img
+            v-for="m in assignedMembers.slice(0, 3)"
+            :key="m.id"
+            :src="getMemberAvatar(m)"
+            :title="m.name"
+            class="w-6 h-6 rounded-full border-2 border-white dark:border-slate-900 shadow-sm"
+          />
+          <div v-if="assignedMembers.length > 3"
+            class="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 border-2 border-white dark:border-slate-900 flex items-center justify-center text-[8px] font-bold text-slate-600">
+            +{{ assignedMembers.length - 3 }}
+          </div>
+        </template>
+        <span v-else class="text-[10px] text-slate-400 italic">Unassigned</span>
       </div>
     </div>
   </div>
@@ -38,11 +52,18 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { MoreHorizontalIcon, CalendarIcon, PencilIcon, TrashIcon } from 'lucide-vue-next'
+import { useTaskStore } from '../stores/tasks'
+import { getMemberAvatar } from '../composables/useMemberAvatar'
 
 const props = defineProps({ task: { type: Object, required: true } })
 defineEmits(['edit', 'delete'])
 
+const taskStore = useTaskStore()
 const menuOpen = ref(false)
+
+const assignedMembers = computed(() =>
+  (props.task.assigneeIds || []).map(id => taskStore.members.find(m => m.id === id)).filter(Boolean)
+)
 
 const priorityClasses = computed(() => ({
   high: 'bg-rose-100 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400',

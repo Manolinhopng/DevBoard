@@ -53,17 +53,17 @@
           <div class="space-y-4">
             <div v-for="member in taskStore.members" :key="member.id" class="flex items-center justify-between group">
               <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center text-primary-600 font-bold text-sm">
-                  {{ member.name.charAt(0) }}
-                </div>
+                <img
+                  :src="getMemberAvatar(member)"
+                  :title="member.name"
+                  class="w-10 h-10 rounded-full border-2 border-white dark:border-slate-900 shadow-sm"
+                />
                 <div>
                   <p class="text-sm font-semibold">{{ member.name }}</p>
                   <p class="text-xs text-slate-500">{{ member.role }}</p>
                 </div>
               </div>
-              <div class="flex items-center gap-2">
-                <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
-              </div>
+              <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
             </div>
           </div>
           <router-link to="/settings" class="block text-center mt-6 py-2 text-sm font-semibold text-slate-500 hover:text-primary-600 transition-colors border-t border-slate-100 dark:border-slate-800 pt-4">
@@ -106,6 +106,35 @@
               </button>
             </div>
           </div>
+          <!-- Member Assignment -->
+          <div>
+            <label class="text-sm font-medium block mb-2">Team Members</label>
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="m in taskStore.members"
+                :key="m.id"
+                type="button"
+                @click="toggleMember(m.id)"
+                :title="m.name + ' — ' + m.role"
+                class="relative flex-shrink-0 transition-transform hover:scale-105"
+              >
+                <img
+                  :src="getMemberAvatar(m)"
+                  class="w-10 h-10 rounded-full border-2 transition-all duration-200"
+                  :class="projectForm.memberIds.includes(m.id)
+                    ? 'border-primary-500 ring-2 ring-primary-400/40 opacity-100'
+                    : 'border-slate-200 dark:border-slate-700 opacity-50'"
+                />
+                <span v-if="projectForm.memberIds.includes(m.id)"
+                  class="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-primary-500 rounded-full flex items-center justify-center">
+                  <CheckIcon class="w-2.5 h-2.5 text-white" />
+                </span>
+              </button>
+            </div>
+            <p v-if="projectForm.memberIds.length" class="mt-2 text-xs text-slate-500">
+              {{ projectForm.memberIds.map(id => taskStore.members.find(m => m.id === id)?.name).filter(Boolean).join(', ') }}
+            </p>
+          </div>
           <div class="flex gap-3 pt-2">
             <button type="button" @click="closeProjectModal" class="flex-1 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancel</button>
             <button type="submit" class="flex-1 py-2.5 bg-primary-600 text-white rounded-xl font-semibold text-sm hover:bg-primary-700 transition-all shadow-lg shadow-primary-500/25">
@@ -122,9 +151,10 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useTaskStore } from '../stores/tasks'
+import { getMemberAvatar } from '../composables/useMemberAvatar'
 import StatsCard from '../components/StatsCard.vue'
 import ProjectCard from '../components/ProjectCard.vue'
-import { CheckCircleIcon, FolderIcon, TrophyIcon, UsersIcon, DownloadIcon, PlusIcon, XIcon } from 'lucide-vue-next'
+import { CheckCircleIcon, FolderIcon, TrophyIcon, UsersIcon, DownloadIcon, PlusIcon, XIcon, CheckIcon } from 'lucide-vue-next'
 
 const authStore = useAuthStore()
 const taskStore = useTaskStore()
@@ -134,21 +164,29 @@ const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'
 // Project modal
 const showProjectModal = ref(false)
 const projectEditTarget = ref(null)
-const projectForm = reactive({ name: '', description: '', color: '#3b82f6', progress: 0 })
+const blankForm = () => ({ name: '', description: '', color: '#3b82f6', progress: 0, memberIds: [] })
+const projectForm = reactive(blankForm())
 
 const openProjectEdit = (p) => {
   projectEditTarget.value = p
-  Object.assign(projectForm, { ...p })
+  Object.assign(projectForm, { ...p, memberIds: [...(p.memberIds || [])] })
   showProjectModal.value = true
 }
 const closeProjectModal = () => { showProjectModal.value = false; projectEditTarget.value = null }
 const submitProject = () => {
+  const payload = { ...projectForm, memberIds: [...projectForm.memberIds] }
   if (projectEditTarget.value) {
-    taskStore.editProject(projectEditTarget.value.id, { ...projectForm })
+    taskStore.editProject(projectEditTarget.value.id, payload)
   } else {
-    taskStore.addProject({ ...projectForm })
+    taskStore.addProject(payload)
   }
   closeProjectModal()
+}
+
+const toggleMember = (id) => {
+  const idx = projectForm.memberIds.indexOf(id)
+  if (idx === -1) projectForm.memberIds.push(id)
+  else projectForm.memberIds.splice(idx, 1)
 }
 
 onMounted(() => { taskStore.fetchTasks() })

@@ -15,9 +15,9 @@ const load = (key, fallback) => {
 }
 
 const DEFAULT_PROJECTS = [
-  { id: 1, name: 'DevBoard Web', progress: 65, color: '#3b82f6', description: 'Main web application platform' },
-  { id: 2, name: 'Mobile App', progress: 30, color: '#10b981', description: 'React Native cross-platform app' },
-  { id: 3, name: 'API Refactor', progress: 90, color: '#f59e0b', description: 'Backend API modernization' },
+  { id: 1, name: 'DevBoard Web', progress: 65, color: '#3b82f6', description: 'Main web application platform', memberIds: [1, 2, 3] },
+  { id: 2, name: 'Mobile App', progress: 30, color: '#10b981', description: 'React Native cross-platform app', memberIds: [2, 4, 5] },
+  { id: 3, name: 'API Refactor', progress: 90, color: '#f59e0b', description: 'Backend API modernization', memberIds: [1, 3, 5] },
 ]
 
 const DEFAULT_MEMBERS = [
@@ -68,6 +68,7 @@ export const useTaskStore = defineStore('tasks', {
           priority: t.id % 3 === 0 ? 'high' : (t.id % 2 === 0 ? 'medium' : 'low'),
           dueDate: new Date(Date.now() + t.id * 86400000).toISOString().split('T')[0],
           createdAt: new Date().toISOString(),
+          assigneeIds: [((t.id - 1) % 5) + 1],
         }))
         this._save()
       } catch { this.error = 'Failed to fetch tasks' }
@@ -94,7 +95,7 @@ export const useTaskStore = defineStore('tasks', {
     deleteTask(id) { this.tasks = this.tasks.filter(t => t.id !== id); this._save() },
 
     addProject(p) {
-      this.projects.push({ ...p, id: Date.now(), progress: p.progress || 0 })
+      this.projects.push({ ...p, id: Date.now(), progress: p.progress || 0, memberIds: p.memberIds || [] })
       this._save()
     },
 
